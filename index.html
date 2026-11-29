@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的 App 熱度</title>
+<style>
+/*
+VOICE: 工具感、直接，像師傅的工單看板
+IDEA: 一張張 App 成績單
+PICTURE: 頂部總覽數字 + 每個 App 一張卡
+COLOUR: 白底、墨色、訊號綠 #00a862
+TYPE: 系統字型，數字粗大
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f5ee);--mute:light-dark(#5b6670,#9fb5a8);--line:light-dark(#e3e8e5,#1d3a2a);--card:light-dark(#f6faf8,#0d1f15);--g:#00a862;--mist:light-dark(#eafaf2,#0f2a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif}
+header{background:var(--g);color:#fff;padding:20px 16px 18px}
+h1{margin:0 0 4px;font-size:26px;line-height:1.1}
+header p{margin:0;opacity:.9;font-size:14px}
+.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:var(--bg);color:var(--ink)}
+header input{flex:1 1 160px;border:0}
+button{cursor:pointer}
+#go{background:#0b0b10;color:#fff;border:0;font-weight:700;padding:0 20px}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 16px;background:var(--mist)}
+.sum div{text-align:center}.sum b{display:block;font-size:22px}.sum span{font-size:13px;color:var(--mute)}
+.tools{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap;align-items:center}
+.tools select{flex:1 1 140px}
+#msg{padding:0 16px;color:var(--mute);font-size:14px}
+main{padding:8px 16px 40px;display:grid;gap:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.c a{color:var(--ink);font-weight:700;font-size:17px;text-decoration:none;overflow-wrap:anywhere}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--mist);color:var(--mute);white-space:nowrap}
+.desc{color:var(--mute);font-size:14px;margin:4px 0 8px}
+.st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.st div{background:var(--bg);border-radius:10px;padding:6px;text-align:center}
+.st b{display:block;font-size:18px}.st span{font-size:12px;color:var(--mute)}
+.rel{font-size:14px;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.hot{height:6px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.hot i{display:block;height:100%;background:var(--g)}
+.sb{margin-top:8px;width:100%;background:var(--bg);font-weight:700}
+.sr{display:none;margin-top:8px}.sr.on{display:block}
+.sr input{width:100%;margin-bottom:8px}
+.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.links a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--mist);font-size:14px;font-weight:600;text-align:center}
+.login{padding:8px 16px 40px;border-top:1px solid var(--line)}
+.login h2{font-size:20px;margin:12px 0 4px}#lgCount{font-size:14px;color:var(--g)}
+.lg-gh{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.lg-gh input{width:100%;margin:8px 0}
+.row2{display:flex;gap:6px;flex-wrap:wrap}.row2>*{flex:1 1 90px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--g);color:#fff;text-decoration:none;font-weight:700}
+.lg{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lg b{flex:1}.lg .btn{flex:0 0 84px;font-size:14px}.lg button{flex:0 0 96px;font-size:14px}
+.lg button.ok{background:var(--g);color:#fff;border-color:var(--g)}
+</style>
+</head>
+<body>
+<header>
+  <h1>我的 App 熱度</h1>
+  <p>一鍵列出 GitHub 上每個專案的更新、下載量和人氣 · <a href="#login" style="color:#fff">登入中心</a></p>
+  <div class="row"><input id="user" value="steve19860004" aria-label="GitHub 帳號" autocapitalize="off"><button id="go">一鍵查詢</button></div>
+</header>
+<div class="sum" id="sum"><div><b>–</b><span>專案</span></div><div><b>–</b><span>總下載</span></div><div><b>–</b><span>星星</span></div><div><b>–</b><span>Fork</span></div></div>
+<div class="tools">
+  <select id="sort" aria-label="排序">
+    <option value="hot">依熱門程度</option><option value="dl">依下載量</option><option value="upd">依最近更新</option><option value="star">依星星數</option>
+  </select>
+  <label style="font-size:14px"><input type="checkbox" id="onlyRel" style="min-height:auto"> 只看有 APK 發布的</label>
+</div>
+<p id="msg">按「一鍵查詢」開始。</p>
+<main id="list"></main>
+<section class="login" id="login">
+  <h2>登入中心 <span id="lgCount"></span></h2>
+  <p class="desc">先在這裡把各平台登入好，搜尋討論時才看得到 Facebook、Threads、X 的結果。登入後按「我已登入」做記號。</p>
+  <div class="lg-gh">
+    <b>GitHub</b>（看私人專案、訪客與 clone 次數）
+    <input id="tok" type="password" placeholder="貼上 Token：ghp_… 或 github_pat_…" autocomplete="off">
+    <div class="row2"><a class="btn" href="https://github.com/settings/tokens/new?scopes=repo&description=App%E7%86%B1%E5%BA%A6" target="_blank" rel="noopener">產生 Token</a><button id="tokTest">測試登入</button><button id="tokOut">登出</button></div>
+    <div id="tokMsg" class="desc"></div>
+  </div>
+  <div id="lgList"></div>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n>=10000?(n/10000).toFixed(1)+'萬':String(n);
+const ago=d=>{const s=(Date.now()-new Date(d))/1000;if(s<3600)return Math.max(1,Math.round(s/60))+' 分鐘前';if(s<86400)return Math.round(s/3600)+' 小時前';if(s<86400*30)return Math.round(s/86400)+' 天前';if(s<86400*365)return Math.round(s/86400/30)+' 個月前';return Math.round(s/86400/365)+' 年前'};
+const day=d=>new Date(d).toLocaleDateString('zh-TW');
+let data=[];
+try{$('user').value=localStorage.getItem('u')||$('user').value;$('tok').value=localStorage.getItem('t')||'';$('sort').value=localStorage.getItem('s')||'hot'}catch(e){}
+async function gh(path){
+  const h={Accept:'application/vnd.github+json'};const t=$('tok').value.trim();if(t)h.Authorization='Bearer '+t;
+  const r=await fetch('https://api.github.com'+path,{headers:h});
+  if(r.status===403||r.status===429)throw new Error('查詢次數用完了，請一小時後再試，或填 Token');
+  if(!r.ok)throw new Error(r.status===404?'找不到帳號':'GitHub 回應 '+r.status);
+  return r.json();
+}
+async function run(){
+  const u=$('user').value.trim();if(!u)return;
+  try{localStorage.setItem('u',u);localStorage.setItem('t',$('tok').value.trim())}catch(e){}
+  $('go').disabled=true;$('msg').textContent='查詢中…';$('list').innerHTML='';
+  try{
+    const tok=$('tok').value.trim();
+    const repos=await gh(tok?'/user/repos?per_page=100&affiliation=owner&sort=pushed':'/users/'+encodeURIComponent(u)+'/repos?per_page=100&sort=pushed');
+    const mine=repos.filter(r=>!r.fork&&r.owner.login.toLowerCase()===u.toLowerCase());
+    let done=0;
+    data=await Promise.all(mine.map(async r=>{
+      const o={r,dl:0,rels:0,latest:null,views:null,clones:null};
+      try{
+        const rels=await gh('/repos/'+r.full_name+'/releases?per_page=100');
+        o.rels=rels.length;o.latest=rels[0]||null;
+        o.dl=rels.reduce((a,x)=>a+x.assets.reduce((b,y)=>b+y.download_count,0),0);
+        o.latestDl=o.latest?o.latest.assets.reduce((b,y)=>b+y.download_count,0):0;
+      }catch(e){o.err=e.message}
+      if(tok){try{o.views=await gh('/repos/'+r.full_name+'/traffic/views');o.clones=await gh('/repos/'+r.full_name+'/traffic/clones')}catch(e){}}
+      $('msg').textContent='查詢中… '+(++done)+'/'+mine.length;return o;
+    }));
+    data.forEach(o=>{const days=(Date.now()-new Date(o.r.pushed_at))/864e5;o.hot=o.dl+o.r.stargazers_count*20+o.r.forks_count*30+o.r.watchers_count*5+(o.views?o.views.uniques*2:0)+Math.max(0,30-days)});
+    const lim=data.find(o=>o.err);
+    $('msg').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW')+(lim?'（部分失敗：'+lim.err+'）':'');
+    render();
+  }catch(e){$('msg').textContent='錯誤：'+e.message}
+  $('go').disabled=false;
+}
+function render(){
+  const s=$('sort').value;try{localStorage.setItem('s',s)}catch(e){}
+  let L=data.slice();if($('onlyRel').checked)L=L.filter(o=>o.rels);
+  const k={hot:o=>o.hot,dl:o=>o.dl,upd:o=>+new Date(o.r.pushed_at),star:o=>o.r.stargazers_count}[s];
+  L.sort((a,b)=>k(b)-k(a));
+  const max=Math.max(1,...data.map(o=>o.hot));
+  const sum=(f)=>data.reduce((a,o)=>a+f(o),0);
+  $('sum').innerHTML=[[data.length,'專案'],[fmt(sum(o=>o.dl)),'總下載'],[sum(o=>o.r.stargazers_count),'星星'],[sum(o=>o.r.forks_count),'Fork']].map(([v,l])=>'<div><b>'+esc(v)+'</b><span>'+l+'</span></div>').join('');
+  $('list').innerHTML=L.length?L.map(o=>{const r=o.r,lt=o.latest;return '<div class="c"><div class="top"><a href="'+esc(r.html_url)+'" target="_blank" rel="noopener">'+esc(r.name)+'</a><span class="tag">'+(r.private?'私人':'公開')+' · '+esc(ago(r.pushed_at))+'更新</span></div>'+
+    (r.description?'<div class="desc">'+esc(r.description)+'</div>':'')+
+    '<div class="st"><div><b>'+esc(fmt(o.dl))+'</b><span>下載</span></div><div><b>'+r.stargazers_count+'</b><span>星星</span></div><div><b>'+r.forks_count+'</b><span>Fork</span></div><div><b>'+(o.views?o.views.uniques:r.watchers_count)+'</b><span>'+(o.views?'14天訪客':'關注')+'</span></div></div>'+
+    '<div class="hot" title="熱門程度"><i style="width:'+Math.round(o.hot/max*100)+'%"></i></div>'+
+    '<div class="rel">'+(lt?'最新版 <b>'+esc(lt.name||lt.tag_name)+'</b>（'+esc(day(lt.published_at||lt.created_at))+'，本版下載 '+esc(o.latestDl)+' 次，共 '+o.rels+' 個版本）':'尚無發布版本（Release）')+
+    (o.clones?'<br>近 14 天 clone '+o.clones.count+' 次':'')+'</div>'+
+    '<button class="sb" data-k="'+esc(r.full_name)+'">搜網路討論</button><div class="sr" id="sr-'+esc(r.name)+'"></div></div>'}).join(''):'<p style="color:var(--mute)">沒有符合的專案。</p>';
+}
+const kwKey=f=>'kw:'+f;
+function defKw(r){
+  const d=(r.description||'').match(/[一-鿿][一-鿿\w ]{1,15}/);
+  return d?d[0].trim():r.name.replace(/[-_]/g,' ');
+}
+const SITES=[
+  ['Google',q=>'https://www.google.com/search?q='+q],
+  ['近一週',q=>'https://www.google.com/search?tbs=qdr:w&q='+q],
+  ['PTT',q=>'https://www.google.com/search?q='+q+'+site:ptt.cc'],
+  ['Dcard',q=>'https://www.google.com/search?q='+q+'+site:dcard.tw'],
+  ['Mobile01',q=>'https://www.google.com/search?q='+q+'+site:mobile01.com'],
+  ['巴哈',q=>'https://www.google.com/search?q='+q+'+site:gamer.com.tw'],
+  ['Facebook',q=>'https://www.facebook.com/search/posts?q='+q],
+  ['Threads',q=>'https://www.threads.net/search?q='+q],
+  ['YouTube',q=>'https://www.youtube.com/results?search_query='+q],
+  ['Reddit',q=>'https://www.reddit.com/search/?q='+q],
+  ['X',q=>'https://x.com/search?f=live&q='+q],
+  ['GitHub 提及',(q,f)=>'https://github.com/search?type=issues&q='+encodeURIComponent('"'+f+'"')]
+];
+function drawLinks(box,f,kw){
+  const q=encodeURIComponent('"'+kw+'"');
+  box.querySelector('.links').innerHTML=SITES.map(([n,u])=>'<a href="'+esc(u(q,f))+'" target="_blank" rel="noopener">'+esc(n)+'</a>').join('');
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.sb');if(!b)return;
+  const f=b.dataset.k,o=data.find(x=>x.r.full_name===f),box=b.nextElementSibling;
+  if(box.classList.toggle('on')&&!box.dataset.ok){
+    let kw;try{kw=localStorage.getItem(kwKey(f))}catch(e){}
+    kw=kw||defKw(o.r);
+    box.innerHTML='<input aria-label="搜尋關鍵字" placeholder="搜尋關鍵字（可改成 App 中文名）"><div class="links"></div>';
+    const inp=box.querySelector('input');inp.value=kw;
+    inp.addEventListener('input',()=>{const v=inp.value.trim()||defKw(o.r);try{localStorage.setItem(kwKey(f),inp.value.trim())}catch(e){}drawLinks(box,f,v)});
+    drawLinks(box,f,kw);box.dataset.ok=1;
+  }
+});
+const LOGINS=[
+  ['Google（含 YouTube）','https://accounts.google.com/'],
+  ['Facebook','https://www.facebook.com/login/'],
+  ['Threads','https://www.threads.net/login'],
+  ['X','https://x.com/i/flow/login'],
+  ['Reddit','https://www.reddit.com/login/'],
+  ['PTT（網頁版免登入）','https://www.ptt.cc/bbs/'],
+  ['Dcard','https://www.dcard.tw/signup'],
+  ['Mobile01','https://www.mobile01.com/login.php'],
+  ['巴哈姆特','https://user.gamer.com.tw/login.php']
+];
+let lgState={};try{lgState=JSON.parse(localStorage.getItem('lg')||'{}')}catch(e){}
+function drawLogins(){
+  $('lgList').innerHTML=LOGINS.map(([n,u],i)=>'<div class="lg"><b>'+esc(n)+'</b><a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener">去登入</a><button data-i="'+i+'" class="'+(lgState[i]?'ok':'')+'">'+(lgState[i]?'已登入 ✓':'我已登入')+'</button></div>').join('');
+  const n=Object.values(lgState).filter(Boolean).length+($('tok').value.trim()?1:0);
+  $('lgCount').textContent='已登入 '+n+' / '+(LOGINS.length+1);
+}
+$('lgList').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;lgState[b.dataset.i]=!lgState[b.dataset.i];try{localStorage.setItem('lg',JSON.stringify(lgState))}catch(e){}drawLogins()});
+$('tokTest').addEventListener('click',async()=>{
+  const t=$('tok').value.trim();if(!t){$('tokMsg').textContent='請先貼上 Token';return}
+  $('tokMsg').textContent='檢查中…';
+  try{const me=await gh('/user');$('user').value=me.login;try{localStorage.setItem('t',t);localStorage.setItem('u',me.login)}catch(e){}$('tokMsg').textContent='登入成功：'+me.login;drawLogins()}
+  catch(e){$('tokMsg').textContent='登入失敗，Token 可能錯誤或過期'}
+});
+$('tokOut').addEventListener('click',()=>{$('tok').value='';try{localStorage.removeItem('t')}catch(e){}$('tokMsg').textContent='已登出 GitHub';drawLogins()});
+drawLogins();
+$('go').addEventListener('click',run);
+$('sort').addEventListener('change',()=>data.length&&render());
+$('onlyRel').addEventListener('change',()=>data.length&&render());
+$('user').addEventListener('keydown',e=>{if(e.key==='Enter')run()});
+}
+</script>
+</body>
+</html>
