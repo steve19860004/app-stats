@@ -8,8 +8,8 @@ android {
         applicationId 'tw.local.appstats'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 
     // 固定簽名：之後更新可直接覆蓋安裝，Token 和設定不會不見

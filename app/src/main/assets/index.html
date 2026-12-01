@@ -54,6 +54,14 @@ main{padding:8px 16px 40px;display:grid;gap:10px}
 .lg{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .lg b{flex:1}.lg .btn{flex:0 0 84px;font-size:14px}.lg button{flex:0 0 96px;font-size:14px}
 .lg button.ok{background:var(--g);color:#fff;border-color:var(--g)}
+.ai{margin-top:8px;width:100%;background:var(--g);color:#fff;border:0;font-weight:700}
+.disc{font-size:14px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--mist)}
+.disc b{color:var(--g)}
+.dr{margin-top:8px;display:grid;gap:6px}
+.dr .it{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.dr .it a{font-size:15px}.dr .it.weak{opacity:.6}
+.dr .meta{color:var(--mute);font-size:12px}
+.lg-gh .row2{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -68,6 +76,8 @@ main{padding:8px 16px 40px;display:grid;gap:10px}
     <option value="hot">依熱門程度</option><option value="dl">依下載量</option><option value="upd">依最近更新</option><option value="star">依星星數</option>
   </select>
   <label style="font-size:14px"><input type="checkbox" id="onlyRel" style="min-height:auto"> 只看有 APK 發布的</label>
+  <select id="range" aria-label="討論時間範圍"><option value="week">討論：近一週</option><option value="month">討論：近一個月</option></select>
+  <button id="scanAll" class="ai" style="margin-top:0">🔎 AI 掃描全部 App 的網路討論</button>
 </div>
 <p id="msg">按「一鍵查詢」開始。</p>
 <main id="list"></main>
@@ -79,6 +89,14 @@ main{padding:8px 16px 40px;display:grid;gap:10px}
     <input id="tok" type="password" placeholder="貼上 Token：ghp_… 或 github_pat_…" autocomplete="off">
     <div class="row2"><a class="btn" href="https://github.com/settings/tokens/new?scopes=repo&description=App%E7%86%B1%E5%BA%A6" target="_blank" rel="noopener">產生 Token</a><button id="tokTest">測試登入</button><button id="tokOut">登出</button></div>
     <div id="tokMsg" class="desc"></div>
+  </div>
+  <div class="lg-gh">
+    <b>AI 搜尋討論</b>（自動找 PTT、Dcard、Mobile01、巴哈、Reddit、Threads、YouTube 上提到你 App 的文章）
+    <input id="tav" type="password" placeholder="貼上 Tavily Key：tvly-…" autocomplete="off">
+    <div class="row2"><a class="btn" href="https://app.tavily.com/" target="_blank" rel="noopener">免費申請 Key</a><button id="tavTest">測試</button></div>
+    <input id="gem" type="password" placeholder="（選填）Gemini Key：讓 AI 整理成一句話" autocomplete="off">
+    <div class="row2"><a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">申請 Gemini Key</a><button id="gemTest">測試</button></div>
+    <div id="aiMsg" class="desc">Tavily 免費方案每月 1,000 次、不用綁卡，查一支 App 用 1 次。FB 社團這類要登入才看得到的地方搜不到，請用下面的「去登入」自己看。Key 只存在這支手機。</div>
   </div>
   <div id="lgList"></div>
 </section>
@@ -118,12 +136,21 @@ async function run(){
       if(tok){try{o.views=await gh('/repos/'+r.full_name+'/traffic/views');o.clones=await gh('/repos/'+r.full_name+'/traffic/clones')}catch(e){}}
       $('msg').textContent='查詢中… '+(++done)+'/'+mine.length;return o;
     }));
-    data.forEach(o=>{const days=(Date.now()-new Date(o.r.pushed_at))/864e5;o.hot=o.dl+o.r.stargazers_count*20+o.r.forks_count*30+o.r.watchers_count*5+(o.views?o.views.uniques*2:0)+Math.max(0,30-days)});
+    calcHot();
     const lim=data.find(o=>o.err);
     $('msg').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW')+(lim?'（部分失敗：'+lim.err+'）':'');
     render();
   }catch(e){$('msg').textContent='錯誤：'+e.message}
   $('go').disabled=false;
+}
+function calcHot(){
+  data.forEach(o=>{const days=(Date.now()-new Date(o.r.pushed_at))/864e5,dc=getDisc(o.r.full_name);
+    o.hot=o.dl+o.r.stargazers_count*20+o.r.forks_count*30+o.r.watchers_count*5+(o.views?o.views.uniques*2:0)+Math.max(0,30-days)+(dc?dc.n*15:0)});
+}
+function discHtml(f){
+  const d=getDisc(f);if(!d)return '';
+  return '<div class="disc">💬 '+(d.range==='month'?'近一個月':'近一週')+'網路討論 <b>'+d.n+'</b> 篇'+(d.weak?'（另 '+d.weak+' 篇可能不相關）':'')+
+    '<span class="meta" style="color:var(--mute);font-size:12px"> · '+esc(ago(d.at))+'查詢</span>'+(d.sum?'<br>'+esc(d.sum):'')+'</div>';
 }
 function render(){
   const s=$('sort').value;try{localStorage.setItem('s',s)}catch(e){}
@@ -139,6 +166,7 @@ function render(){
     '<div class="hot" title="熱門程度"><i style="width:'+Math.round(o.hot/max*100)+'%"></i></div>'+
     '<div class="rel">'+(lt?'最新版 <b>'+esc(lt.name||lt.tag_name)+'</b>（'+esc(day(lt.published_at||lt.created_at))+'，本版下載 '+esc(o.latestDl)+' 次，共 '+o.rels+' 個版本）':'尚無發布版本（Release）')+
     (o.clones?'<br>近 14 天 clone '+o.clones.count+' 次':'')+'</div>'+
+    '<div class="dw">'+discHtml(r.full_name)+'</div>'+
     '<button class="sb" data-k="'+esc(r.full_name)+'">搜網路討論</button><div class="sr" id="sr-'+esc(r.name)+'"></div></div>'}).join(''):'<p style="color:var(--mute)">沒有符合的專案。</p>';
 }
 const kwKey=f=>'kw:'+f;
@@ -170,12 +198,110 @@ $('list').addEventListener('click',e=>{
   if(box.classList.toggle('on')&&!box.dataset.ok){
     let kw;try{kw=localStorage.getItem(kwKey(f))}catch(e){}
     kw=kw||defKw(o.r);
-    box.innerHTML='<input aria-label="搜尋關鍵字" placeholder="搜尋關鍵字（可改成 App 中文名）"><div class="links"></div>';
+    box.innerHTML='<input aria-label="搜尋關鍵字" placeholder="搜尋關鍵字（可改成 App 中文名）"><button class="ai aib">🔎 AI 自動搜尋討論（用 1 次額度）</button><div class="dr"></div><div class="links" style="margin-top:8px"></div>';
+    box.querySelector('.aib').addEventListener('click',()=>searchOne(o,box));
+    drawResults(box,f);
     const inp=box.querySelector('input');inp.value=kw;
     inp.addEventListener('input',()=>{const v=inp.value.trim()||defKw(o.r);try{localStorage.setItem(kwKey(f),inp.value.trim())}catch(e){}drawLinks(box,f,v)});
     drawLinks(box,f,kw);box.dataset.ok=1;
   }
 });
+/* ---------- AI 搜尋討論：Tavily 找文章，Gemini（選填）整理成一句話 ---------- */
+const pend={};
+window.__netDone=(id,code,text)=>{const p=pend[id];if(!p)return;delete pend[id];p({code,text})};
+function net(url,body,auth){
+  return new Promise((ok,no)=>{
+    if(!window.Native){no(new Error('請用 App 開啟才能使用 AI 搜尋'));return}
+    const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+    pend[id]=ok;Native.post(id,url,JSON.stringify(body),auth||'');
+  });
+}
+const DOMAINS=['ptt.cc','dcard.tw','mobile01.com','gamer.com.tw','reddit.com','threads.net','threads.com','youtube.com','x.com','facebook.com'];
+const discKey=f=>'disc:'+f;
+function getDisc(f){try{return JSON.parse(localStorage.getItem(discKey(f))||'null')}catch(e){return null}}
+function kwOf(o){let k;try{k=localStorage.getItem(kwKey(o.r.full_name))}catch(e){}return (k||defKw(o.r)).trim()}
+const norm=t=>t.toLowerCase().replace(/[\s\-_.,，。、：:!！?？「」"'()（）]/g,'');
+function related(kw,text){
+  const T=norm(text);if(T.includes(norm(kw)))return true;
+  const tk=kw.toLowerCase().split(/[\s\-_]+/).filter(w=>w.length>=2);
+  return tk.length>1&&tk.filter(w=>T.includes(norm(w))).length/tk.length>=0.7;
+}
+async function tavily(kw,range){
+  const k=$('tav').value.trim();if(!k)throw new Error('請先到下方「登入中心」貼上 Tavily Key');
+  const r=await net('https://api.tavily.com/search',{query:kw,search_depth:'basic',max_results:10,time_range:range,include_domains:DOMAINS},'Bearer '+k);
+  if(r.code===401||r.code===403)throw new Error('Tavily Key 無效，請重新貼上');
+  if(r.code===429)throw new Error('查太快了，等一下再試');
+  if(r.code===432||r.code===433)throw new Error('Tavily 本月免費額度用完了');
+  if(r.code!==200)throw new Error(r.code?'Tavily 回應 '+r.code:r.text);
+  return (JSON.parse(r.text).results||[]).map(x=>{const t=x.title||x.url,c=(x.content||'').replace(/\s+/g,' ').slice(0,160);
+    return {t,u:x.url,c,d:x.published_date||'',ok:related(kw,t+' '+(x.content||''))}});
+}
+async function gemini(prompt){
+  const k=$('gem').value.trim();if(!k)return '';
+  const r=await net('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(k),{contents:[{parts:[{text:prompt}]}]},'');
+  if(r.code===429)throw new Error('Gemini 額度用完了，明天會重置');
+  if(r.code===400||r.code===401||r.code===403)throw new Error('Gemini Key 無效');
+  if(r.code!==200)throw new Error(r.code?'Gemini 回應 '+r.code:r.text);
+  const j=JSON.parse(r.text);return ((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('').trim();
+}
+async function discover(o){
+  const kw=kwOf(o),range=$('range').value,res=await tavily(kw,range);
+  const good=res.filter(x=>x.ok);let sum='';
+  if(good.length&&$('gem').value.trim()){
+    try{sum=await gemini('以下是網路上提到 Android App「'+kw+'」的文章。請用繁體中文、一句話（40 字內）總結：大概幾篇好評、幾篇問題回報，大家主要在講什麼。只回那一句話。\n\n'+good.map((x,i)=>(i+1)+'. '+x.t+'：'+x.c).join('\n'))}
+    catch(e){sum='（AI 摘要失敗：'+e.message+'）'}
+  }
+  const d={at:Date.now(),kw,range,n:good.length,weak:res.length-good.length,sum,res};
+  try{localStorage.setItem(discKey(o.r.full_name),JSON.stringify(d))}catch(e){}
+  return d;
+}
+function drawResults(box,f){
+  const d=getDisc(f),el=box.querySelector('.dr');if(!el)return;
+  if(!d){el.innerHTML='';return}
+  el.innerHTML=(d.res.length?d.res.slice().sort((a,b)=>b.ok-a.ok).map(x=>'<div class="it'+(x.ok?'':' weak')+'"><a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t)+'</a><div class="meta">'+esc(new URL(x.u).hostname.replace(/^www\./,''))+(x.d?' · '+esc(day(x.d)):'')+(x.ok?'':' · 可能不相關')+'</div><div>'+esc(x.c)+'</div></div>').join('')
+    :'<div class="meta">「'+esc(d.kw)+'」'+(d.range==='month'?'近一個月':'近一週')+'沒有找到公開討論。</div>');
+}
+function refreshCard(f){
+  const b=document.querySelector('.sb[data-k="'+CSS.escape(f)+'"]');if(!b)return;
+  const c=b.closest('.c');c.querySelector('.dw').innerHTML=discHtml(f);drawResults(b.nextElementSibling,f);
+}
+async function searchOne(o,box){
+  const btn=box.querySelector('.aib'),old=btn.textContent;btn.disabled=true;btn.textContent='搜尋中…';
+  try{await discover(o);calcHot();refreshCard(o.r.full_name)}
+  catch(e){box.querySelector('.dr').innerHTML='<div class="meta">'+esc(e.message)+'</div>'}
+  btn.disabled=false;btn.textContent=old;
+}
+$('scanAll').addEventListener('click',async()=>{
+  if(!data.length){$('msg').textContent='請先按「一鍵查詢」';return}
+  if(!$('tav').value.trim()){$('msg').textContent='請先到下方「登入中心」貼上 Tavily Key';location.hash='login';return}
+  const L=data.filter(o=>o.rels),b=$('scanAll');
+  if(!L.length){$('msg').textContent='沒有發布過 APK 的專案可以掃描';return}
+  if(!confirmScan(L.length))return;
+  b.disabled=true;let done=0,fail='';
+  for(const o of L){
+    $('msg').textContent='AI 掃描討論中… '+(++done)+'/'+L.length+'（'+kwOf(o)+'）';
+    try{await discover(o)}catch(e){fail=e.message;if(/額度|Key/.test(fail))break}
+  }
+  calcHot();render();
+  $('msg').textContent='討論掃描完成 '+new Date().toLocaleTimeString('zh-TW')+(fail?'（有錯誤：'+fail+'）':'');
+  b.disabled=false;
+});
+function confirmScan(n){
+  const b=$('scanAll');
+  if(b.dataset.arm){delete b.dataset.arm;b.textContent='🔎 AI 掃描全部 App 的網路討論';return true}
+  b.dataset.arm=1;b.textContent='再按一次確認（會用 '+n+' 次 Tavily 額度）';
+  setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent='🔎 AI 掃描全部 App 的網路討論'}},5000);
+  return false;
+}
+try{$('tav').value=localStorage.getItem('tav')||'';$('gem').value=localStorage.getItem('gem')||'';$('range').value=localStorage.getItem('range')||'week'}catch(e){}
+$('tav').addEventListener('input',()=>{try{localStorage.setItem('tav',$('tav').value.trim())}catch(e){}});
+$('gem').addEventListener('input',()=>{try{localStorage.setItem('gem',$('gem').value.trim())}catch(e){}});
+$('range').addEventListener('change',()=>{try{localStorage.setItem('range',$('range').value)}catch(e){}});
+$('tavTest').addEventListener('click',async()=>{$('aiMsg').textContent='測試 Tavily…';
+  try{await tavily('Android',$('range').value);$('aiMsg').textContent='Tavily 可以用 ✓（測試用掉 1 次額度）'}catch(e){$('aiMsg').textContent='Tavily 失敗：'+e.message}});
+$('gemTest').addEventListener('click',async()=>{if(!$('gem').value.trim()){$('aiMsg').textContent='請先貼上 Gemini Key';return}$('aiMsg').textContent='測試 Gemini…';
+  try{const t=await gemini('只回「OK」兩個字');$('aiMsg').textContent='Gemini 可以用 ✓ '+t}catch(e){$('aiMsg').textContent='Gemini 失敗：'+e.message}});
+
 const LOGINS=[
   ['Google（含 YouTube）','https://accounts.google.com/'],
   ['Facebook','https://www.facebook.com/login/'],
