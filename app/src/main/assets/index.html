@@ -99,6 +99,7 @@ main{padding:8px 16px 40px;display:grid;gap:10px}
     <div id="aiMsg" class="desc">Tavily 免費方案每月 1,000 次、不用綁卡，查一支 App 用 1 次。FB 社團這類要登入才看得到的地方搜不到，請用下面的「去登入」自己看。Key 只存在這支手機。</div>
   </div>
   <div id="lgList"></div>
+  <button id="bbx" hidden style="margin-top:12px">🛟 黑盒子（這個 App 被系統關掉的紀錄）</button>
 </section>
 <script>
 {
@@ -333,6 +334,7 @@ $('tokTest').addEventListener('click',async()=>{
 $('tokOut').addEventListener('click',()=>{$('tok').value='';try{localStorage.removeItem('t')}catch(e){}$('tokMsg').textContent='已登出 GitHub';drawLogins()});
 drawLogins();
 $('go').addEventListener('click',run);
+if(window.Native&&Native.blackbox){$('bbx').hidden=false;$('bbx').addEventListener('click',()=>Native.blackbox())}
 $('sort').addEventListener('change',()=>data.length&&render());
 $('onlyRel').addEventListener('change',()=>data.length&&render());
 $('user').addEventListener('keydown',e=>{if(e.key==='Enter')run()});

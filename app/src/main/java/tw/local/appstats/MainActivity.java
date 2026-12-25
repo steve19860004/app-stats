@@ -53,6 +53,11 @@ public class MainActivity extends Activity {
      */
     private class Net {
         @JavascriptInterface
+        public void blackbox() {
+            runOnUiThread(() -> tw.local.blackbox.BlackBox.open(MainActivity.this));
+        }
+
+        @JavascriptInterface
         public void post(final String id, final String url, final String body, final String auth) {
             new Thread(() -> {
                 int code = 0;
